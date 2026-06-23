@@ -18,3 +18,15 @@ body {
   margin: 0 auto;
   padding: 32px 24px;
 }
+
+.app-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.app-subtitle {
+  color: #6b7280;
+  margin-top: 0;
+  margin-bottom: 24px;
+}

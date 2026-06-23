@@ -49,12 +49,16 @@ function markerShape(shape: 'circle' | 'diamond' | 'square', s: number) {
 }
 
 // Tooltip rows, in the order shown on the reference card.
-const TOOLTIP_META = [
+const TOOLTIP_META: {
+  key: 'cost' | 'cpa' | 'roi_confirmed' | 'conversion';
+  label: string;
+  color: string;
+}[] = [
   { key: 'cost', label: 'Cost', color: COLORS.cost },
   { key: 'cpa', label: 'CPA', color: COLORS.cpa },
   { key: 'roi_confirmed', label: 'ROI confirmed', color: COLORS.roi },
   { key: 'conversion', label: 'Conversions', color: COLORS.conversion },
-] as const;
+];
 
 /** Format YYYY-MM-DD as DD.MM.YYYY (matches the reference tooltip). */
 function formatDay(iso: string): string {
@@ -81,9 +85,9 @@ export function ChartLogChart() {
 
   // "From maximum": each axis top is that series' own max (peak touches top).
   // Computed before the early returns so hooks below can depend on them.
-  const maxCost = logs.length ? Math.max(...logs.map((l) => Number(l.cost))) : 1;
+  const maxCost = logs.length ? Math.max(...logs.map((l) => l.cost)) : 1;
   const maxRoi = logs.length
-    ? Math.max(...logs.map((l) => Number(l.roi_confirmed)))
+    ? Math.max(...logs.map((l) => l.roi_confirmed))
     : 1;
 
   /**
@@ -135,9 +139,9 @@ export function ChartLogChart() {
       gy + gh * (1 - (value - min) / (max - min));
 
     const ranges: Record<number, { min: number; max: number; vals: number[] }> = {
-      [SI.cost]: { min: 0, max: maxCost, vals: logs.map((l) => Number(l.cost)) },
-      [SI.roi]: { min: 0, max: maxRoi, vals: logs.map((l) => Number(l.roi_confirmed)) },
-      [SI.conversion]: { min: 0, max: 100, vals: logs.map((l) => Number(l.conversion)) },
+      [SI.cost]: { min: 0, max: maxCost, vals: logs.map((l) => l.cost) },
+      [SI.roi]: { min: 0, max: maxRoi, vals: logs.map((l) => l.roi_confirmed) },
+      [SI.conversion]: { min: 0, max: 100, vals: logs.map((l) => l.conversion) },
     };
 
     const next: Record<number, Pt[]> = {};
@@ -148,31 +152,41 @@ export function ChartLogChart() {
     setHalos(next);
   }, [logs, maxCost, maxRoi]);
 
-  // Re-measure after the chart renders and on resize.
+  // Re-measure when the wrapper resizes. Initial measurement is driven by the
+  // chart's own `mounted`/`updated` events (see chart options) rather than a
+  // timeout race. A ResizeObserver catches layout changes; rAF coalesces the
+  // bursts ResizeObserver fires while a window drag is in progress.
   useLayoutEffect(() => {
-    const t = setTimeout(measure, 50);
-    window.addEventListener('resize', measure);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('resize', measure);
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    let frame = 0;
+    const schedule = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
     };
-  }, [measure, logs]);
+    const ro = new ResizeObserver(schedule);
+    ro.observe(wrap);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, [measure]);
 
   // Series order = paint order. Columns first (behind), lines on top.
   // Memoized so the chart instance is stable and does NOT re-init on hover.
   const series = useMemo(
     () => [
-      { name: 'CPA', type: 'column', data: logs.map((l) => Number(l.cpa)) },
-      { name: 'Cost', type: 'area', data: logs.map((l) => Number(l.cost)) },
+      { name: 'CPA', type: 'column', data: logs.map((l) => l.cpa) },
+      { name: 'Cost', type: 'area', data: logs.map((l) => l.cost) },
       {
         name: 'ROI confirmed',
         type: 'line',
-        data: logs.map((l) => Number(l.roi_confirmed)),
+        data: logs.map((l) => l.roi_confirmed),
       },
       {
         name: 'Conversions',
         type: 'line',
-        data: logs.map((l) => Number(l.conversion)),
+        data: logs.map((l) => l.conversion),
       },
     ],
     [logs],
@@ -269,9 +283,12 @@ export function ChartLogChart() {
       followCursor: true,
       custom: ({ dataPointIndex }) => {
         const log = logs[dataPointIndex];
+        // ApexCharts can momentarily report an index outside the data range
+        // (e.g. during resize/update); bail rather than crash the render.
+        if (!log) return '';
         const day = formatDay(log.date);
         const rows = TOOLTIP_META.map((m) => {
-          const value = Number((log as any)[m.key]);
+          const value = log[m.key];
           const shown = m.key === 'conversion' ? value : value.toFixed(2);
           return `
             <div class="tip-row">
