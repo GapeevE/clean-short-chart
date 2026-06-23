@@ -1,0 +1,140 @@
+.chart-wrap {
+  position: relative;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px 20px 8px;
+  box-shadow: 0 4px 24px rgba(17, 24, 39, 0.06);
+}
+
+/* Pointer cursor over the whole interactive chart area. */
+.chart-wrap,
+.chart-wrap .apexcharts-canvas,
+.chart-wrap .apexcharts-svg {
+  cursor: pointer;
+}
+
+/* ── Hover halo overlay ───────────────────────────────────────
+   Our own SVG layer over the chart. Discs are tinted per line color,
+   translucent, and fade in/out (the <circle> mounts/unmounts; the
+   transition animates its opacity). */
+.halo-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  overflow: visible;
+}
+
+/* A halo group is positioned at its data point; the inner shapes scale
+   from the group origin. Both appear and disappear are animated because the
+   group stays mounted and only toggles the `.show` class. */
+.halo-group .halo,
+.halo-group .halo-dot {
+  opacity: 0;
+  transform: scale(0.2);
+  transition: transform 0.25s ease, opacity 0.25s ease;
+  /* scale around the shape's own center (the group is translated to it). */
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.halo-group.show .halo,
+.halo-group.show .halo-dot {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Diamond = the square MARKER rotated 45° (the halo stays a circle), composed
+   with the scale. Only `.halo-dot` is rotated. */
+.halo-group.is-diamond .halo-dot {
+  transform: rotate(45deg) scale(0.2);
+}
+.halo-group.is-diamond.show .halo-dot {
+  transform: rotate(45deg) scale(1);
+}
+
+.halo {
+  fill-opacity: 0.28;
+}
+
+/* ROI line is drawn wider; while a date is hovered it shrinks to the
+   regular width. Driven by the `.is-hovering` class so the chart options
+   stay stable (re-initializing them would drop the custom tooltip). */
+.chart-wrap .apexcharts-series[seriesName='ROIxconfirmed'] path {
+  transition: stroke-width 0.2s ease;
+}
+.chart-wrap.is-hovering .apexcharts-series[seriesName='ROIxconfirmed'] path {
+  stroke-width: 3;
+}
+
+/* CPA columns: make the white border read as EXTERNAL. SVG strokes are
+   centered on the edge, so painting the stroke first (under the fill) lets
+   the fill cover the inner half, leaving only the outer half visible. */
+.chart-wrap .apexcharts-bar-series path,
+.chart-wrap .apexcharts-bar-area {
+  paint-order: stroke fill;
+  stroke-width: 4;
+}
+
+.chart-state {
+  padding: 48px;
+  text-align: center;
+  color: #6b7280;
+}
+.chart-error {
+  color: #b91c1c;
+}
+
+/* ── Tooltip card — replicates the reference screenshot ───────── */
+.apexcharts-tooltip.apexcharts-theme-light {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.tip-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px 20px;
+  /* Darker, layered drop shadow. */
+  box-shadow:
+    0 4px 10px rgba(17, 24, 39, 0.22),
+    0 18px 44px rgba(17, 24, 39, 0.42);
+  min-width: 200px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.tip-date {
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 10px;
+}
+
+.tip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  line-height: 1.6;
+  color: #1f2937;
+}
+
+.tip-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.tip-label {
+  color: #1f2937;
+}
+
+.tip-value {
+  font-weight: 700;
+  color: #111827;
+  margin-left: 2px;
+}
